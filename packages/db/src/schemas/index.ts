@@ -30,6 +30,8 @@ export {
 export * from './items';
 export * from './learner-events';
 export {
+  AUDIO_URL_PATTERN,
+  AudioUrlSchema,
   CefrJLevelSchema,
   type CefrJLevelValue,
   ContentStatusSchema,

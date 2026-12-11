@@ -109,6 +109,17 @@ export function countWholeWord(sentence: string, target: string): number {
 }
 
 /**
+ * A pronunciation clip (B6.4b, V2-25): `https://<host>/audio/vocab/<sha256>.mp3`.
+ * The key is a content hash of the spoken text, the voice and the toolchain
+ * (`../vocab/audio.ts`), never a row id: the URL reaches the client (Axiom 3),
+ * so a URL with any other path is refused here.
+ */
+export const AUDIO_URL_PATTERN = /^https:\/\/[a-z0-9.-]+\/audio\/vocab\/[0-9a-f]{64}\.mp3$/u;
+export const AudioUrlSchema = z
+  .string()
+  .regex(AUDIO_URL_PATTERN, 'audioUrl must be https://<host>/audio/vocab/<sha256>.mp3');
+
+/**
  * One example sentence. `clozeTarget` is the surface form to blank out — it
  * may differ from the lemma ("ran" for "run") and must occur in the sentence
  * exactly once, or the cloze would be ambiguous.
@@ -118,6 +129,8 @@ export const LexemeExampleSchema = z
     sentence: z.string().trim().min(1),
     translation: TranslationMapSchema,
     clozeTarget: z.string().trim().min(1),
+    /** The sentence read aloud (B6.4b, vocab:sync-audio); absent until synced. */
+    audioUrl: AudioUrlSchema.optional(),
   })
   .strict()
   .refine((ex) => countWholeWord(ex.sentence, ex.clozeTarget) === 1, {
@@ -133,7 +146,7 @@ const lexemeFields = {
   cefrLevel: CefrLevelValue,
   cefrJLevel: CefrJLevelSchema,
   ipa: z.string().trim().min(1).nullish(),
-  audioUrl: z.url().nullish(),
+  audioUrl: AudioUrlSchema.nullish(),
   definitions: LocalizedStringSchema,
   translations: TranslationMapSchema,
   examples: z.array(LexemeExampleSchema).default([]),

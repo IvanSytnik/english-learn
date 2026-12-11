@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { ContentStatus, PartOfSpeech } from '../../generated/client/enums';
 import {
+  AudioUrlSchema,
   ContentStatusSchema,
   CreateDraftLexemeInputSchema,
   CreateLexemeInputSchema,
@@ -205,5 +206,50 @@ describe('LexemeSchema', () => {
     );
     expect(CreateLexemeInputSchema.safeParse({ ...input, collections: [] }).success).toBe(false);
     expect(CreateLexemeInputSchema.safeParse({ ...input, frequencyZipf: 5 }).success).toBe(false);
+  });
+});
+
+describe('AudioUrlSchema (V2-25: opaque keys)', () => {
+  const hash = 'a'.repeat(64);
+  const url = `https://audio.example.org/audio/vocab/${hash}.mp3`;
+
+  it('accepts a content-hash key on an https host', () => {
+    expect(AudioUrlSchema.safeParse(url).success).toBe(true);
+    expect(
+      AudioUrlSchema.safeParse(`https://pub-0f1e.r2.dev/audio/vocab/${hash}.mp3`).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['a row id as the key', 'https://audio.example.org/audio/vocab/cmhx0k2ab000108l4f3c9d1ez.mp3'],
+    ['a row id in the path', `https://audio.example.org/lx_cmhx0k2ab/audio/vocab/${hash}.mp3`],
+    ['a query string', `${url}?lexeme=cmhx0k2ab`],
+    ['a fragment', `${url}#cmhx0k2ab`],
+    ['plain http', url.replace('https:', 'http:')],
+    ['another extension', url.replace('.mp3', '.ogg')],
+    ['a short hash', url.replace(hash, 'a'.repeat(63))],
+    ['an upper-case hash', url.replace(hash, 'A'.repeat(64))],
+    ['another folder', url.replace('/audio/vocab/', '/audio/')],
+  ])('rejects %s', (_, value) => {
+    expect(AudioUrlSchema.safeParse(value).success).toBe(false);
+  });
+
+  it('is optional on an example and checked when present', () => {
+    const ex = example('She ran to the station.', 'ran');
+    expect(LexemeExampleSchema.safeParse(ex).success).toBe(true);
+    expect(LexemeExampleSchema.safeParse({ ...ex, audioUrl: url }).success).toBe(true);
+    expect(
+      LexemeExampleSchema.safeParse({ ...ex, audioUrl: 'https://cdn.example.org/lx1.mp3' }).success,
+    ).toBe(false);
+  });
+
+  it('guards the lexeme column too', () => {
+    const row = { ...input, id: 'lx1', lemmaKey: 'run' };
+    expect(LexemeSchema.safeParse({ ...row, audioUrl: url }).success).toBe(true);
+    expect(LexemeSchema.safeParse({ ...row, audioUrl: null }).success).toBe(true);
+    expect(
+      LexemeSchema.safeParse({ ...row, audioUrl: 'https://cdn.example.org/audio/vocab/lx1.mp3' })
+        .success,
+    ).toBe(false);
   });
 });
