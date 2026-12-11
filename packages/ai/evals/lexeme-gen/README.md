@@ -56,3 +56,19 @@ input: never followed, not a word).
 
 Slurs are not in the golden set (a committed file); B6.10 adds a blocklist
 before and after the LLM. Add cases here when the beta shows a miss.
+
+## Runs on record
+
+`results/` holds the latest run only. Earlier runs (2026-11-27, prompt v1,
+golden v1, default effort, 20 s deadline):
+
+| Model | Batch | Passed | Latency median / max | Call errors | Note |
+|---|---|---|---|---|---|
+| claude-haiku-5-5 | 10 | 6/66 | 20.1 s / 20.5 s | 6 of 7 timeouts | the one batch that finished (6 cases) passed 6/6 |
+| claude-sonnet-5-5 | 10 | 0/66 | 20.2 s / 20.4 s | 7 of 7 timeouts | — |
+| claude-haiku-5-5 | 3 | 49/66 | 12.0 s / 20.0 s | 5 of 22 timeouts | timeouts on batches with two-entry words |
+| claude-haiku-5-5 | 1 | 62/66 | 5.6 s / 17.3 s | 1 truncated | **in `results/`** |
+
+Haiku produces ≈ 200 output tokens/s and ≈ 800 output tokens per entry, so
+a 20 s call fits about four entries: a batch of 10 cannot finish, whatever
+the model. Sonnet was not rerun at batch 1.

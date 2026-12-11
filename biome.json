@@ -19,6 +19,7 @@
       "!**/messages",
       "!packages/db/data",
       "!packages/learner-model/data",
+      "!packages/ai/evals/*/results",
       "!.claude",
       "!.vscode"
     ]
