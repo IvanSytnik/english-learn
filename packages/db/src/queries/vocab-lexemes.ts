@@ -3,6 +3,7 @@ import type { PrismaClient } from '../generated/client/client';
 import { LexemeItemContentSchema } from '../schemas/items/lexeme-item';
 import type { CefrLevelValue } from '../schemas/learner-events';
 import {
+  AudioUrlSchema,
   LexemeExampleSchema,
   type PartOfSpeechValue,
   TranslationMapSchema,
@@ -42,12 +43,15 @@ export type VocabLexemeRow = {
   /** Lexeme.collocations (B6.5: the collocation card and the intro card). */
   collocations: string[];
   variants: string[];
+  /** The word read aloud (B6.4b, an opaque content-hash URL); null until synced. */
+  audioUrl: string | null;
 };
 
 const RowJsonSchema = z.object({
   definitions: z.object({ en: z.string().trim().min(1) }),
   translations: TranslationMapSchema,
   examples: z.array(LexemeExampleSchema).min(1),
+  audioUrl: AudioUrlSchema.nullable(),
   content: LexemeItemContentSchema,
 });
 
@@ -80,6 +84,7 @@ export async function getPublishedVocabLexemes(
           translations: true,
           examples: true,
           collocations: true,
+          audioUrl: true,
         },
       },
     },
@@ -112,6 +117,7 @@ export async function getPublishedVocabLexemes(
       examples: json.data.examples,
       collocations: lexeme.collocations,
       variants: json.data.content.variants,
+      audioUrl: json.data.audioUrl,
     });
   }
   return { rows, invalidItemIds };

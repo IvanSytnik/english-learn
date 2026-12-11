@@ -24,7 +24,14 @@ export type VocabCardView =
   /** Mode 4: the meaning and a first-letter cue (`l___ u_`), type the word. */
   | { mode: 'cued_recall'; gloss: string; cue: string }
   /** Mode 5: the meaning, type the word. */
-  | { mode: 'full_recall'; gloss: string };
+  | { mode: 'full_recall'; gloss: string }
+  /**
+   * Mode 1 by ear (B6.5 audio): the word read aloud, choose its meaning. The
+   * URL is an opaque content hash (V2-25) — the clip itself is the prompt.
+   */
+  | { mode: 'audio_to_l1'; audioUrl: string; options: string[] }
+  /** Mode 4 by ear (B6.5 audio): the word read aloud, type it. */
+  | { mode: 'dictation'; audioUrl: string };
 
 export type VocabAnswerKey =
   | {
@@ -39,7 +46,7 @@ export type VocabAnswerKey =
     }
   | {
       kind: 'text';
-      mode: 'cued_recall' | 'full_recall';
+      mode: TextVariantId;
       /** Normalized accepted answers: the lemma and its spelling variants. */
       accepted: string[];
       /** Normalized forms of other words with the same gloss (soft response). */
@@ -52,7 +59,11 @@ export type ChoiceVariantId =
   | 'l1_to_en'
   | 'definition_to_en'
   | 'cloze'
-  | 'collocation';
+  | 'collocation'
+  | 'audio_to_l1';
+
+/** The variants answered by typing the word. */
+export type TextVariantId = 'cued_recall' | 'full_recall' | 'dictation';
 
 export type VocabCard = { view: VocabCardView; key: VocabAnswerKey };
 
@@ -70,6 +81,11 @@ export type VocabCardInput = {
    * only the rungs' own cards (B6-SPEC §3 "learner ≥ B1").
    */
   learnerLevel?: CEFRLevel | null;
+  /**
+   * The learner can listen now (B6.5 audio). False: no card whose prompt is
+   * a sound ("Can't listen now"). Absent = true.
+   */
+  listening?: boolean;
 };
 
 /**
@@ -77,7 +93,7 @@ export type VocabCardInput = {
  * and the learner — whether the variant fits was decided when it was chosen,
  * so a served card rebuilds from its sealed variant id alone.
  */
-export type VocabBuildInput = Omit<VocabCardInput, 'mode' | 'learnerLevel'>;
+export type VocabBuildInput = Omit<VocabCardInput, 'mode' | 'learnerLevel' | 'listening'>;
 
 /** What a variant may look at besides its word (B6-SPEC §3 `eligible(lexeme, learner)`). */
 export type VariantContext = Omit<VocabCardInput, 'target' | 'mode'>;

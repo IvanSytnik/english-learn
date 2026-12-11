@@ -96,6 +96,8 @@ describe('vocabModeFor (the word ladder)', () => {
       // B6.5: served on the l1_to_en rung, recorded like it.
       definition_to_en: 'recognition',
       collocation: 'cloze',
+      audio_to_l1: 'recognition',
+      dictation: 'recall',
     });
   });
 });

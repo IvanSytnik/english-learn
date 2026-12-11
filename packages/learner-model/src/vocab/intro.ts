@@ -18,6 +18,8 @@ export type VocabIntroView = {
   word: string;
   pos: PartOfSpeechValue;
   ipa: string | null;
+  /** The word read aloud (B6.5 audio): a play button, never autoplay. Null: no clip. */
+  audioUrl: string | null;
   /**
    * Below B1: the gloss in the learner's language. B1+ (or a learner with no
    * gloss language, `en`): the English definition — `kind` says which, so the
@@ -25,7 +27,7 @@ export type VocabIntroView = {
    */
   meaning: { kind: 'gloss' | 'definition'; text: string };
   /** The example the card seed rotates to (as cloze does), with its translation. */
-  example: { sentence: string; translation: string | null } | null;
+  example: { sentence: string; translation: string | null; audioUrl: string | null } | null;
   /** The first INTRO_COLLOCATIONS collocations, as stored. */
   collocations: string[];
 };
@@ -41,11 +43,13 @@ export function buildVocabIntro(
     word: target.lemma,
     pos: target.pos,
     ipa: target.ipa ?? null,
+    audioUrl: target.audioUrl ?? null,
     meaning: { kind: text === definition ? 'definition' : 'gloss', text },
     example: example
       ? {
           sentence: example.sentence,
           translation: ctx.locale === 'en' ? null : (example.translation[ctx.locale] ?? null),
+          audioUrl: example.audioUrl ?? null,
         }
       : null,
     collocations: (target.collocations ?? []).slice(0, INTRO_COLLOCATIONS),

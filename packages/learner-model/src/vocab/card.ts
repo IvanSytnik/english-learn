@@ -13,6 +13,7 @@ import type { VocabBuildInput, VocabCard, VocabCardInput, VocabVariant } from '.
 
 export type {
   ChoiceVariantId,
+  TextVariantId,
   VocabAnswerKey,
   VocabBuildInput,
   VocabCard,

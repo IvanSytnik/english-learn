@@ -33,6 +33,11 @@ export type VocabLexeme = {
   collocations?: readonly string[];
   /** Other accepted spellings (Item.content.variants). */
   variants: readonly string[];
+  /**
+   * The word read aloud (B6.4b, an opaque content-hash URL): the audio cards
+   * and the intro card's play button (B6.5 audio). Absent = no clip yet.
+   */
+  audioUrl?: string | null;
 };
 
 export type VocabExample = {
@@ -40,6 +45,8 @@ export type VocabExample = {
   translation: { ru?: string; uk?: string; de?: string };
   /** Surface form to blank out; may be inflected ("ran" for "run"). */
   clozeTarget: string;
+  /** The sentence read aloud (B6.4b); absent until synced. */
+  audioUrl?: string;
 };
 
 /**
@@ -73,6 +80,8 @@ export const VOCAB_CARD_VARIANTS = Object.freeze([
   ...VOCAB_MODES,
   'definition_to_en',
   'collocation',
+  'audio_to_l1',
+  'dictation',
 ] as const satisfies readonly VocabVariantValue[]);
 export type VocabVariantId = (typeof VOCAB_CARD_VARIANTS)[number];
 

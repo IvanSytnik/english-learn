@@ -54,6 +54,24 @@ export const revealsWord = (text: string, lexeme: VocabLexeme) =>
 export const atLeastB1 = (level: CEFRLevel | null | undefined) =>
   level != null && CEFR_RANK[level] >= CEFR_RANK.B1;
 
+/**
+ * Two words that sound the same (`right` / `write`, `two` / `too`): the
+ * same CMUdict IPA under another lemmaKey. The senses of one lemma
+ * (`bank`, noun and verb) are the same word, not homophones.
+ */
+export const soundsLike = (a: VocabLexeme, b: VocabLexeme) =>
+  a.ipa != null && a.ipa === b.ipa && a.lemmaKey !== b.lemmaKey;
+
+/**
+ * The clip a card whose prompt is the word's sound plays (B6.5 audio), or
+ * null when there is none to play fairly: no clip, a learner who cannot
+ * listen now, or no IPA — without it a homophone cannot be ruled out.
+ */
+export function audioPromptOf(target: VocabLexeme, ctx: { listening?: boolean }): string | null {
+  if (ctx.listening === false || target.ipa == null) return null;
+  return target.audioUrl ?? null;
+}
+
 /** Accepted spellings of the target and the forms of its same-gloss synonyms. */
 export function recallKey(target: VocabLexeme, pool: readonly VocabLexeme[], locale: VocabLocale) {
   const accepted = [...new Set([target.lemma, ...target.variants].map(normalizeAnswer))];

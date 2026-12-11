@@ -12,6 +12,7 @@ export {
   type ChoiceVariantId,
   cardSeed,
   pickVariantIndex,
+  type TextVariantId,
   type VocabAnswerKey,
   type VocabBuildInput,
   type VocabCard,

@@ -53,6 +53,7 @@ describe('buildVocabIntro', () => {
       expect(intro.example).toEqual({
         sentence: rotatedExample(lamp, seed)?.sentence,
         translation: 'x',
+        audioUrl: null,
       });
     }
   });

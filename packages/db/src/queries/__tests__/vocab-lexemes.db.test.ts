@@ -19,6 +19,7 @@ if (!url && process.env.CI) {
 
 const RUN = `test-vlex-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const CONCEPT = `${RUN}.vocab`;
+const CLIP = `https://cdn.example.com/audio/vocab/${'ab'.repeat(32)}.mp3`;
 
 describe.skipIf(!url)('published vocabulary for cards (real Postgres)', () => {
   let prisma: PrismaClient;
@@ -31,6 +32,7 @@ describe.skipIf(!url)('published vocabulary for cards (real Postgres)', () => {
       itemStatus?: 'PUBLISHED' | 'ARCHIVED';
       examples?: unknown[];
       collocations?: string[];
+      audioUrl?: string;
     } = {},
   ) => {
     const lemma = `${RUN}-${tag}`;
@@ -48,6 +50,7 @@ describe.skipIf(!url)('published vocabulary for cards (real Postgres)', () => {
           { sentence: `The ${lemma} is here.`, translation: { ru: 'x' }, clozeTarget: lemma },
         ]) as object[],
         collocations: opts.collocations ?? [],
+        audioUrl: opts.audioUrl ?? null,
         status: opts.lexemeStatus ?? 'PUBLISHED',
       },
     });
@@ -70,11 +73,13 @@ describe.skipIf(!url)('published vocabulary for cards (real Postgres)', () => {
     await prisma.concept.create({
       data: { id: CONCEPT, name: 'vocab', cefrLevel: 'A2', category: 'VOCAB' },
     });
-    await word('ok', { collocations: [`a ${RUN}-ok`, `${RUN}-ok here`] });
+    await word('ok', { collocations: [`a ${RUN}-ok`, `${RUN}-ok here`], audioUrl: CLIP });
     await word('bare');
     await word('review', { lexemeStatus: 'REVIEW' });
     await word('archived', { itemStatus: 'ARCHIVED' });
     await word('broken', { examples: [] });
+    // A clip URL that is not an opaque content hash (V2-25): hand-edited data.
+    await word('leaky', { audioUrl: 'https://cdn.example.com/audio/vocab/lexeme-id.mp3' });
   });
 
   afterAll(async () => {
@@ -113,6 +118,12 @@ describe.skipIf(!url)('published vocabulary for cards (real Postgres)', () => {
     expect(rows.find((r) => r.itemId === ids.bare)?.collocations).toEqual([]);
   });
 
+  it('carries the word clip (B6.5 audio); none → null', async () => {
+    const { rows } = await getPublishedVocabLexemes(prisma);
+    expect(rows.find((r) => r.itemId === ids.ok)?.audioUrl).toBe(CLIP);
+    expect(rows.find((r) => r.itemId === ids.bare)?.audioUrl).toBeNull();
+  });
+
   it('leaves out unpublished lexemes and items', async () => {
     const { rows, invalidItemIds } = await getPublishedVocabLexemes(prisma);
     const itemIds = new Set(rows.map((r) => r.itemId));
@@ -125,6 +136,9 @@ describe.skipIf(!url)('published vocabulary for cards (real Postgres)', () => {
     const { rows, invalidItemIds } = await getPublishedVocabLexemes(prisma);
     expect(rows.map((r) => r.itemId)).not.toContain(ids.broken);
     expect(invalidItemIds).toContain(ids.broken);
+    // An audioUrl that is not an opaque content hash never reaches a card.
+    expect(rows.map((r) => r.itemId)).not.toContain(ids.leaky);
+    expect(invalidItemIds).toContain(ids.leaky);
   });
 
   it('hasItemReviewState sees only this learner’s row', async () => {

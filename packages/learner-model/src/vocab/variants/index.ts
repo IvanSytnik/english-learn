@@ -1,8 +1,10 @@
 import { VOCAB_CARD_VARIANTS, VOCAB_MODES, type VocabMode, type VocabVariantId } from '../types';
+import { audioToL1 } from './audio-to-l1';
 import { cloze } from './cloze';
 import { collocation } from './collocation';
 import { cuedRecall } from './cued-recall';
 import { definitionToEn } from './definition-to-en';
+import { dictation } from './dictation';
 import { enToL1 } from './en-to-l1';
 import { fullRecall } from './full-recall';
 import { l1ToEn } from './l1-to-en';
@@ -25,6 +27,8 @@ export const VOCAB_VARIANTS: { readonly [M in VocabMode]: VocabRungVariant<M> } 
   full_recall: fullRecall,
   definition_to_en: definitionToEn,
   collocation,
+  audio_to_l1: audioToL1,
+  dictation,
 });
 
 export const vocabVariant = <M extends VocabVariantId>(id: M): VocabVariant<M> =>
