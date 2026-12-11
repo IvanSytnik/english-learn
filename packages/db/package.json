@@ -33,7 +33,12 @@
     "vocab:sync-collections": "tsx --env-file-if-exists=.env scripts/sync-vocab-collections.ts",
     "vocab:sync-examples": "tsx --env-file-if-exists=.env scripts/sync-vocab-examples.ts",
     "vocab:sync-ipa": "tsx --env-file-if-exists=.env scripts/sync-vocab-ipa.ts",
-    "ai:flag": "tsx --env-file-if-exists=.env scripts/ai-flag.ts"
+    "ai:flag": "tsx --env-file-if-exists=.env scripts/ai-flag.ts",
+    "vocab:tts-jobs": "tsx scripts/tts-jobs.ts",
+    "vocab:tts": "uv run --project tts python tts/synthesize.py .cache/tts",
+    "vocab:audio-manifest": "tsx scripts/audio-manifest.ts",
+    "vocab:upload-audio": "tsx --env-file-if-exists=.env scripts/upload-audio.ts",
+    "vocab:sync-audio": "tsx --env-file-if-exists=.env scripts/sync-vocab-audio.ts"
   },
   "prisma": {
     "seed": "tsx --env-file-if-exists=.env src/seed.ts"
@@ -47,6 +52,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@aws-sdk/client-s3": "catalog:",
     "@englishlearn/config": "workspace:*",
     "@types/bcryptjs": "catalog:",
     "@types/node": "catalog:",

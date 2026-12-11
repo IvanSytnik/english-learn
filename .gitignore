@@ -73,3 +73,7 @@ docs/archive/
 docs/*
 # README screenshots are published; the rest of docs/ stays local
 !docs/screenshots/
+
+# B6.4b offline TTS: the venv, and the jobs / MP3s / clip log (the manifest data/audio-vocab.json is committed)
+packages/db/tts/.venv/
+packages/db/.cache/
