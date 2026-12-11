@@ -411,7 +411,9 @@
           "cloze": "Виберіть слово, яке підходить у пропуск.",
           "collocation": "Виберіть слово, яке доповнює словосполучення.",
           "cued_recall": "Напишіть англійське слово. Першу літеру підказано.",
-          "full_recall": "Напишіть англійське слово."
+          "full_recall": "Напишіть англійське слово.",
+          "audio_to_l1": "Послухайте й виберіть переклад.",
+          "dictation": "Послухайте й напишіть англійське слово."
         },
         "intro": {
           "badge": "Нове слово",
@@ -424,10 +426,12 @@
         "ipaLabel": "вимова (США)",
         "answerLabel": "Ваша відповідь",
         "know": "Я знаю це слово",
+        "cantListen": "Не можу зараз слухати",
         "synonym": "Це слово означає те саме, але ми чекаємо інше. Спробуйте ще раз.",
         "stale": "На це слово вже відповіли в іншій вкладці. Ось наступне.",
         "proven": "Доведено: слово позначено як відоме",
         "proofFailed": "Не вдалося почати перевірку. Перевірте з'єднання і спробуйте ще раз.",
+        "skipListeningFailed": "Не вдалося перейти до картки без звуку. Перевірте з’єднання та спробуйте ще раз.",
         "nextFailed": "Не вдалося завантажити наступне слово. Перевірте з'єднання і спробуйте ще раз.",
         "loading": "Завантажуємо наступне слово…",
         "done": {
@@ -443,6 +447,12 @@
           "again": "Ще сесія",
           "overview": "Назад до словника"
         }
+      },
+      "audio": {
+        "playWord": "Прослухати слово",
+        "playSentence": "Прослухати речення",
+        "listenAgain": "Прослухати ще раз",
+        "unavailable": "Аудіо недоступне"
       },
       "lists": {
         "title": "Мої списки слів",
@@ -777,6 +787,8 @@
       "wordnetText": "Коли ви вставляєте список слів, неправильні форми на кшталт went, children або better зіставляються зі словниковими словами за списками винятків WordNet 3.0 (Принстонський університет).",
       "wordnetCitation": "Christiane Fellbaum (ed.), WordNet: An Electronic Lexical Database. Cambridge, MA: MIT Press, 1998.",
       "wordnetLicence": "WordNet Release 3.0\n\nThis software and database is being provided to you, the LICENSEE, by\nPrinceton University under the following license.  By obtaining, using\nand/or copying this software and database, you agree that you have\nread, understood, and will comply with these terms and conditions.:\n\nPermission to use, copy, modify and distribute this software and\ndatabase and its documentation for any purpose and without fee or\nroyalty is hereby granted, provided that you agree to comply with\nthe following copyright notice and statements, including the disclaimer,\nand that the same appear on ALL copies of the software, database and\ndocumentation, including modifications that you make for internal\nuse or for distribution.\n\nWordNet 3.0 Copyright 2006 by Princeton University.  All rights reserved.\n\nTHIS SOFTWARE AND DATABASE IS PROVIDED \"AS IS\" AND PRINCETON\nUNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR\nIMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON\nUNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-\nABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE\nOF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT\nINFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR\nOTHER RIGHTS.\n\nThe name of Princeton University or Princeton may not be used in\nadvertising or publicity pertaining to distribution of the software\nand/or database.  Title to copyright in this software, database and\nany associated documentation shall at all times remain with\nPrinceton University and LICENSEE agrees to preserve same.",
+      "ttsTitle": "Аудіо",
+      "ttsText": "Слова й приклади озвучено моделлю синтезу мовлення Kokoro-82M (hexgrad, v1.0), випущеною за ліцензією Apache 2.0, голосом af_heart. До її навчальних даних входять база SIWIS French speech synthesis database (CC BY 4.0) і Koniwa (tnc, CC BY 3.0). Записи згенеровано нами; омографи читаються за американською вимовою, указаною біля слова.",
       "aiTitle": "Контент, створений за допомогою ШІ",
       "aiText": "Тлумачення слів, переклади, приклади речень і словосполучення створено за допомогою ШІ та вибірково перевірено людиною. Якщо щось на картці виглядає неправильно, натисніть «Повідомити про помилку» на цій картці — ми виправимо.",
       "fontsTitle": "Шрифти",

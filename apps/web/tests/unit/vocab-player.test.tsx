@@ -11,6 +11,7 @@ import { us } from './keys';
 
 const {
   nextVocabCardAction,
+  skipListeningAction,
   startVocabProofAction,
   startWordProofAction,
   submitVocabAttemptAction,
@@ -19,6 +20,7 @@ const {
   wordListMenuAction,
 } = vi.hoisted(() => ({
   nextVocabCardAction: vi.fn(),
+  skipListeningAction: vi.fn(),
   startVocabProofAction: vi.fn(),
   startWordProofAction: vi.fn(),
   submitVocabAttemptAction: vi.fn(),
@@ -29,6 +31,7 @@ const {
 vi.mock('@/lib/hard-reload', () => ({ hardReload }));
 vi.mock('@/app/[locale]/(student)/actions/vocab', () => ({
   nextVocabCardAction,
+  skipListeningAction,
   startVocabProofAction,
   startWordProofAction,
   submitVocabAttemptAction,
@@ -97,6 +100,7 @@ const answered = (over: Partial<VocabFeedback> = {}) => ({
       gloss: 'дом',
       definition: 'a building for people to live in',
       example: { sentence: 'Their house is old.', translation: 'Их дом старый.' },
+      audioUrl: null,
     },
     proven: false,
     review: { kind: 'backInDays', days: 3 },
@@ -135,6 +139,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
   nextVocabCardAction.mockReset();
+  skipListeningAction.mockReset();
   startVocabProofAction.mockReset();
   startWordProofAction.mockReset();
   submitVocabAttemptAction.mockReset();
@@ -965,5 +970,115 @@ describe('deployment skew (V2-15)', () => {
     renderPlayer();
     await onChoiceCard();
     expect(sessionStorage.getItem('englishlearn:action-skew-reload')).toBeNull();
+  });
+});
+
+describe('listening cards (B6.5 audio)', () => {
+  const CLIP = `https://cdn.example.com/audio/vocab/${'ab'.repeat(32)}.mp3`;
+  const audioToL1 = (vocabRef: string): VocabCardPayload => ({
+    ...base,
+    vocabRef,
+    card: { mode: 'audio_to_l1', audioUrl: CLIP, options: ['дом', 'кот', 'стол', 'окно'] },
+  });
+  const dictation = (vocabRef: string): VocabCardPayload => ({
+    ...base,
+    vocabRef,
+    card: { mode: 'dictation', audioUrl: CLIP },
+  });
+  let play: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  });
+
+  it('plays the clip on arrival; R plays it again', async () => {
+    nextVocabCardAction.mockResolvedValueOnce(served(audioToL1('ref-a')));
+    renderPlayer();
+    await onChoiceCard();
+    expect(screen.getByText(p.instruction.audio_to_l1)).toBeVisible();
+    expect(play).toHaveBeenCalledTimes(1);
+    key('r');
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('dictation: a text field with focus, the clip played; typing r types', async () => {
+    nextVocabCardAction.mockResolvedValueOnce(served(dictation('ref-d')));
+    renderPlayer();
+    const field = await onTextCard();
+    expect(play).toHaveBeenCalledTimes(1);
+    fireEvent.change(field, { target: { value: 'r' } });
+    key('r', field);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Can\'t listen now" swaps the card, and no listening card is asked for again', async () => {
+    nextVocabCardAction.mockResolvedValueOnce(served(audioToL1('ref-a')));
+    skipListeningAction.mockResolvedValueOnce({ ok: true, value: l1ToEn('ref-b') });
+    renderPlayer();
+    await onChoiceCard();
+    expect(nextVocabCardAction.mock.lastCall?.[0]).not.toHaveProperty('listening');
+    fireEvent.click(screen.getByRole('button', { name: p.cantListen }));
+    await waitFor(() => expect(screen.getByText(p.instruction.l1_to_en)).toBeVisible());
+    expect(skipListeningAction).toHaveBeenCalledWith({ vocabRef: 'ref-a' });
+    expect(screen.queryByRole('button', { name: p.cantListen })).toBeNull();
+    expect(submitVocabAttemptAction).not.toHaveBeenCalled();
+
+    await onChoiceCard();
+    key('2');
+    key('Enter');
+    await onFeedback();
+    expect(lastSubmit()).toMatchObject({ vocabRef: 'ref-b' });
+    key('Enter');
+    await waitFor(() => expect(nextVocabCardAction).toHaveBeenCalledTimes(2));
+    expect(nextVocabCardAction.mock.lastCall?.[0]).toMatchObject({ listening: false });
+  });
+
+  it('a lost "Can\'t listen now" offers Retry, focused, which asks again', async () => {
+    nextVocabCardAction.mockResolvedValueOnce(served(dictation('ref-d')));
+    skipListeningAction.mockRejectedValueOnce(new Error('offline'));
+    skipListeningAction.mockResolvedValueOnce({ ok: true, value: fullRecall('ref-c') });
+    renderPlayer();
+    await onTextCard();
+    fireEvent.click(screen.getByRole('button', { name: p.cantListen }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(p.skipListeningFailed);
+    const retry = within(alert).getByRole('button', { name: 'Retry' });
+    await waitFor(() => expect(retry).toHaveFocus());
+    fireEvent.click(retry);
+    await waitFor(() => expect(skipListeningAction).toHaveBeenCalledTimes(2));
+    expect(skipListeningAction).toHaveBeenLastCalledWith({ vocabRef: 'ref-d' });
+    await onTextCard();
+  });
+
+  it('not offered on a card without sound', async () => {
+    nextVocabCardAction.mockResolvedValueOnce(served(l1ToEn('ref-1')));
+    renderPlayer();
+    await onChoiceCard();
+    expect(screen.queryByRole('button', { name: p.cantListen })).toBeNull();
+    key('r');
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('the feedback offers the word clip', async () => {
+    nextVocabCardAction.mockResolvedValueOnce(served(l1ToEn('ref-1')));
+    submitVocabAttemptAction.mockResolvedValueOnce(
+      answered({
+        word: {
+          lemma: 'house',
+          ipa: 'haʊs',
+          gloss: 'дом',
+          definition: 'a building',
+          example: null,
+          audioUrl: CLIP,
+        },
+      }),
+    );
+    renderPlayer();
+    await onChoiceCard();
+    key('2');
+    key('Enter');
+    await onFeedback();
+    fireEvent.click(screen.getByRole('button', { name: en.student.words.audio.playWord }));
+    expect(play).toHaveBeenCalledTimes(1);
   });
 });

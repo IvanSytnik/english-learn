@@ -58,6 +58,7 @@ const lex = (
   ],
   collocations: [`heavy ${lemma}`, `${lemma} allowance`],
   variants: [],
+  audioUrl: null as string | null,
 });
 
 function poolOf(rows: ReturnType<typeof lex>[]) {
@@ -122,6 +123,22 @@ describe('loadWordPage', () => {
       ],
       collocations: ['heavy luggage', 'luggage allowance'],
     });
+  });
+
+  it('the clips (B6.5 audio): the word and each example; null when absent', async () => {
+    const clip = (c: string) => `https://cdn.example.com/audio/vocab/${c.repeat(64)}.mp3`;
+    const [first, second] = LUGGAGE.examples;
+    const voiced = {
+      ...LUGGAGE,
+      audioUrl: clip('a'),
+      examples: [{ ...first, audioUrl: clip('b') }, second],
+    };
+    getVocabPool.mockResolvedValue(poolOf([voiced as typeof LUGGAGE]));
+    const view = await load('luggage-noun', 'de');
+    expect(view?.audioUrl).toBe(clip('a'));
+    expect(view?.examples.map((e) => e.audioUrl)).toEqual([clip('b'), null]);
+    getVocabPool.mockResolvedValue(poolOf([LUGGAGE]));
+    expect((await load('luggage-noun', 'de'))?.audioUrl).toBeNull();
   });
 
   it('an English gloss is the definition: shown once, examples without translation', async () => {

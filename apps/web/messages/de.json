@@ -411,7 +411,9 @@
           "cloze": "Wähle das Wort, das in die Lücke passt.",
           "collocation": "Wähle das Wort, das die Wendung vervollständigt.",
           "cued_recall": "Schreib das englische Wort. Der erste Buchstabe ist vorgegeben.",
-          "full_recall": "Schreib das englische Wort."
+          "full_recall": "Schreib das englische Wort.",
+          "audio_to_l1": "Hör zu und wähle die Übersetzung.",
+          "dictation": "Hör zu und schreib das englische Wort."
         },
         "intro": {
           "badge": "Neues Wort",
@@ -424,10 +426,12 @@
         "ipaLabel": "US-Aussprache",
         "answerLabel": "Deine Antwort",
         "know": "Ich kenne dieses Wort",
+        "cantListen": "Kann gerade nicht zuhören",
         "synonym": "Dieses Wort bedeutet dasselbe, aber wir suchen ein anderes. Versuch es noch einmal.",
         "stale": "Dieses Wort wurde schon in einem anderen Tab beantwortet. Hier ist das nächste.",
         "proven": "Bewiesen: Das Wort gilt als bekannt",
         "proofFailed": "Die Prüfung konnte nicht starten. Prüfe deine Verbindung und versuch es noch einmal.",
+        "skipListeningFailed": "Wechsel zu einer Karte ohne Ton fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.",
         "nextFailed": "Das nächste Wort konnte nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.",
         "loading": "Das nächste Wort wird geladen…",
         "done": {
@@ -443,6 +447,12 @@
           "again": "Noch eine Sitzung",
           "overview": "Zurück zum Wortschatz"
         }
+      },
+      "audio": {
+        "playWord": "Wort anhören",
+        "playSentence": "Satz anhören",
+        "listenAgain": "Noch einmal anhören",
+        "unavailable": "Audio nicht verfügbar"
       },
       "lists": {
         "title": "Meine Wortlisten",
@@ -777,6 +787,8 @@
       "wordnetText": "Wenn Sie eine Wortliste einfügen, werden unregelmäßige Formen wie went, children oder better mit den Ausnahmelisten von WordNet 3.0 (Princeton University) ihren Wörterbuchwörtern zugeordnet.",
       "wordnetCitation": "Christiane Fellbaum (ed.), WordNet: An Electronic Lexical Database. Cambridge, MA: MIT Press, 1998.",
       "wordnetLicence": "WordNet Release 3.0\n\nThis software and database is being provided to you, the LICENSEE, by\nPrinceton University under the following license.  By obtaining, using\nand/or copying this software and database, you agree that you have\nread, understood, and will comply with these terms and conditions.:\n\nPermission to use, copy, modify and distribute this software and\ndatabase and its documentation for any purpose and without fee or\nroyalty is hereby granted, provided that you agree to comply with\nthe following copyright notice and statements, including the disclaimer,\nand that the same appear on ALL copies of the software, database and\ndocumentation, including modifications that you make for internal\nuse or for distribution.\n\nWordNet 3.0 Copyright 2006 by Princeton University.  All rights reserved.\n\nTHIS SOFTWARE AND DATABASE IS PROVIDED \"AS IS\" AND PRINCETON\nUNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR\nIMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON\nUNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-\nABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE\nOF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT\nINFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR\nOTHER RIGHTS.\n\nThe name of Princeton University or Princeton may not be used in\nadvertising or publicity pertaining to distribution of the software\nand/or database.  Title to copyright in this software, database and\nany associated documentation shall at all times remain with\nPrinceton University and LICENSEE agrees to preserve same.",
+      "ttsTitle": "Audio",
+      "ttsText": "Wörter und Beispielsätze werden von Kokoro-82M (hexgrad, v1.0) vorgelesen, einem Sprachsynthesemodell unter der Apache License 2.0, mit der Stimme af_heart. Seine Trainingsdaten umfassen die SIWIS French speech synthesis database (CC BY 4.0) und Koniwa (tnc, CC BY 3.0). Die Aufnahmen erzeugen wir selbst; Homographe folgen der beim Wort angegebenen US-Aussprache.",
       "aiTitle": "KI-generierte Inhalte",
       "aiText": "Wortdefinitionen, Übersetzungen, Beispielsätze und Kollokationen wurden mit KI erstellt und stichprobenartig von einem Menschen geprüft. Wenn auf einer Karte etwas falsch aussieht, nutze „Problem melden“ auf dieser Karte – wir korrigieren es.",
       "fontsTitle": "Schriften",

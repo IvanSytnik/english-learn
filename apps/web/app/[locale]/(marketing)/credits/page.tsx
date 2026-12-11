@@ -53,6 +53,14 @@ export default async function CreditsPage() {
           {t('wordnetLicence')}
         </pre>
       </section>
+      <section aria-labelledby="audio" className="mt-12">
+        <h2 id="audio" className="font-content text-2xl text-ink">
+          {t('ttsTitle')}
+        </h2>
+        <p className="mt-3 leading-relaxed text-ink-muted" data-credit="kokoro">
+          {t('ttsText')}
+        </p>
+      </section>
       <section aria-labelledby="ai-content" className="mt-12">
         <h2 id="ai-content" className="font-content text-2xl text-ink">
           {t('aiTitle')}

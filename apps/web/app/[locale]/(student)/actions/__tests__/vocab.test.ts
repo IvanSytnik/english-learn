@@ -41,6 +41,7 @@ vi.stubEnv('AUTH_SECRET', 'test-secret-at-least-16-chars');
 
 const {
   nextVocabCardAction,
+  skipListeningAction,
   startVocabProofAction,
   startWordProofAction,
   submitVocabAttemptAction,
@@ -152,6 +153,7 @@ describe('only learners (S5)', () => {
   const calls = (vocabRef: string) => [
     () => nextVocabCardAction({}),
     () => startVocabProofAction({ vocabRef }),
+    () => skipListeningAction({ vocabRef }),
     () => startWordProofAction({ slug: 'apple-noun' }),
     () => submitVocabAttemptAction({ vocabRef, answer: { type: 'dontKnow' } }),
     () => updateDailyVocabLimitAction({ dailyVocabLimit: 20 }),
@@ -343,6 +345,28 @@ describe('startVocabProofAction', () => {
       ok: true,
       value: { isProof: true, card: { mode: 'cued_recall', gloss: 'яблоко' } },
     });
+  });
+});
+
+describe('skipListeningAction (B6.5 audio)', () => {
+  it('a card without sound cannot be swapped: INVALID, nothing recorded', async () => {
+    const vocabRef = await servedRef();
+    expect(await skipListeningAction({ vocabRef })).toEqual({ ok: false, error: 'INVALID' });
+    expect(recordVocabOutcome).not.toHaveBeenCalled();
+  });
+
+  it('refuses a malformed input', async () => {
+    expect(await skipListeningAction({ vocabRef: '' })).toEqual({ ok: false, error: 'INVALID' });
+  });
+});
+
+describe('nextVocabCardAction listening flag', () => {
+  it('refuses a non-boolean listening flag', async () => {
+    expect(
+      await nextVocabCardAction({ listening: 'no' } as unknown as Parameters<
+        typeof nextVocabCardAction
+      >[0]),
+    ).toEqual({ ok: false, error: 'INVALID' });
   });
 });
 

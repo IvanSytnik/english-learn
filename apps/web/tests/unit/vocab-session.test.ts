@@ -29,6 +29,7 @@ vi.stubEnv('AUTH_SECRET', 'test-secret-at-least-16-chars');
 const {
   loadCardAfterIntro,
   loadNextVocabCard,
+  skipListening,
   startVocabProof,
   startWordProof,
   submitVocabAttempt,
@@ -1017,5 +1018,202 @@ describe('the intro card (B6.5, V2-11)', () => {
     });
     expect(out).toMatchObject({ ok: true, value: { status: 'answered', verdict: 'correct' } });
     expect(recordVocabOutcome).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('B6.5 audio: listening cards', () => {
+  const clip = (n: number) =>
+    `https://cdn.example.com/audio/vocab/${String(n).padStart(64, '0')}.mp3`;
+  // Every word has a clip and a distinct IPA (`ipa: lemma`): no homophones.
+  const VOICED = LEXEMES.map((l, i) => ({ ...l, audioUrl: clip(i + 1) }));
+  const VOICED_POOL = {
+    ...POOL,
+    lexemes: VOICED,
+    byItemId: new Map(VOICED.map((l) => [l.itemId, l])),
+  };
+  const APPLE_CLIP = clip(1);
+
+  beforeEach(() => {
+    getVocabPool.mockResolvedValue(VOICED_POOL);
+  });
+
+  const choiceIndex = async (vocabRef: string) => {
+    const ref = await decryptVocabRef(vocabRef, USER);
+    if (!ref.ok || ref.value.correctIndex === null) throw new Error('choice ref');
+    return ref.value.correctIndex;
+  };
+
+  /** The card of a word already answered once on `mode`, at review moment `at`. */
+  async function cardAt(mode: string, at: bigint, listening?: boolean) {
+    nextVocab.mockResolvedValueOnce(selection({ reason: 'DUE', mode, lastReviewAt: at }));
+    const out = await load(listening === undefined ? {} : { listening });
+    if (!out.ok || out.value.status !== 'card') throw new Error('expected a card');
+    return out.value;
+  }
+  async function findCard(mode: string, variant: string) {
+    for (let at = 1n; at <= 40n; at++) {
+      const card = await cardAt(mode, at);
+      if (card.card.mode === variant) return { card, at };
+    }
+    throw new Error(`no ${variant} card in 40 seeds`);
+  }
+
+  it('the rungs serve their listening variant by seed; listening: false never does', async () => {
+    const rung1 = new Set<string>();
+    const rung4 = new Set<string>();
+    for (let at = 1n; at <= 20n; at++) {
+      rung1.add((await cardAt('en_to_l1', at)).card.mode);
+      rung4.add((await cardAt('cued_recall', at)).card.mode);
+    }
+    expect(rung1).toEqual(new Set(['en_to_l1', 'audio_to_l1']));
+    expect(rung4).toEqual(new Set(['cued_recall', 'dictation']));
+    for (let at = 1n; at <= 20n; at++) {
+      expect((await cardAt('en_to_l1', at, false)).card.mode).toBe('en_to_l1');
+      expect((await cardAt('cued_recall', at, false)).card.mode).toBe('cued_recall');
+    }
+  });
+
+  it('a word without a clip is served as before', async () => {
+    getVocabPool.mockResolvedValue(POOL);
+    for (let at = 1n; at <= 20n; at++) {
+      expect((await cardAt('en_to_l1', at)).card.mode).toBe('en_to_l1');
+    }
+  });
+
+  it('audio_to_l1: the clip and glosses only — sealed, graded and recorded as it', async () => {
+    const { card } = await findCard('en_to_l1', 'audio_to_l1');
+    expect(card.card).toMatchObject({ mode: 'audio_to_l1', audioUrl: APPLE_CLIP });
+    expectNoAnswerKey(card, 'apple');
+    const index = await choiceIndex(card.vocabRef);
+    const out = await submitVocabAttempt({
+      userId: USER,
+      vocabRef: card.vocabRef,
+      answer: { type: 'choice', index },
+    });
+    expect(out).toMatchObject({
+      ok: true,
+      value: {
+        verdict: 'correct',
+        correctIndex: index,
+        word: { lemma: 'apple', audioUrl: APPLE_CLIP },
+      },
+    });
+    expect(recordVocabOutcome).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        correct: true,
+        mode: 'recognition',
+        analytics: { variant: 'audio_to_l1', locale: 'ru' },
+      }),
+    );
+  });
+
+  it('dictation: the clip only — a typed answer graded on the server, recorded as recall', async () => {
+    const { card } = await findCard('cued_recall', 'dictation');
+    expect(card.card).toEqual({ mode: 'dictation', audioUrl: APPLE_CLIP });
+    expect(card.hint).toBeNull();
+    expectNoAnswerKey(card, 'apple');
+    const ref = await decryptVocabRef(card.vocabRef, USER);
+    expect(ref).toMatchObject({ ok: true, value: { mode: 'dictation', correctIndex: null } });
+
+    const out = await submitVocabAttempt({
+      userId: USER,
+      vocabRef: card.vocabRef,
+      answer: { type: 'text', value: ' Apple ' },
+    });
+    expect(out).toMatchObject({ ok: true, value: { verdict: 'correct', correctIndex: null } });
+    expect(recordVocabOutcome).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        correct: true,
+        mode: 'recall',
+        analytics: { variant: 'dictation', locale: 'ru', answerText: ' Apple ' },
+      }),
+    );
+  });
+
+  it('a dictation ref carrying a choice index is refused, nothing recorded', async () => {
+    const { card } = await findCard('cued_recall', 'dictation');
+    const ref = await decryptVocabRef(card.vocabRef, USER);
+    if (!ref.ok) throw new Error('ref');
+    const forged = await encryptVocabRef({ ...ref.value, correctIndex: 0, userId: USER });
+    expect(
+      await submitVocabAttempt({
+        userId: USER,
+        vocabRef: forged,
+        answer: { type: 'choice', index: 0 },
+      }),
+    ).toEqual({ ok: false, error: 'INVALID' });
+    expect(recordVocabOutcome).not.toHaveBeenCalled();
+  });
+
+  it('"Can\'t listen now": the same word on the same rung without sound; nothing recorded', async () => {
+    for (const [rung, variant] of [
+      ['en_to_l1', 'audio_to_l1'],
+      ['cued_recall', 'dictation'],
+    ] as const) {
+      const { card, at } = await findCard(rung, variant);
+      const selections = nextVocab.mock.calls.length;
+      const out = await skipListening({ userId: USER, vocabRef: card.vocabRef });
+      if (!out.ok) throw new Error('expected a card');
+      // No new selection: the swap is the same word.
+      expect(nextVocab).toHaveBeenCalledTimes(selections);
+      expect(out.value.card.mode).toBe(rung);
+      // en_to_l1 shows the word itself; cued recall must not.
+      expectNoAnswerKey(out.value, rung === 'cued_recall' ? 'apple' : undefined);
+      expect(await decryptVocabRef(out.value.vocabRef, USER)).toMatchObject({
+        ok: true,
+        value: { itemId: APPLE, mode: rung, lastReviewAt: at, kind: 'question' },
+      });
+    }
+    expect(recordVocabOutcome).not.toHaveBeenCalled();
+  });
+
+  it('"Can\'t listen now" refuses a card without sound, a proof, an intro and another learner\'s ref', async () => {
+    const plain = await cardAt('en_to_l1', 1n, false);
+    expect(await skipListening({ userId: USER, vocabRef: plain.vocabRef })).toEqual({
+      ok: false,
+      error: 'INVALID',
+    });
+    const { card } = await findCard('en_to_l1', 'audio_to_l1');
+    expect(await skipListening({ userId: 'user_2', vocabRef: card.vocabRef })).toEqual({
+      ok: false,
+      error: 'INVALID',
+    });
+    const ref = await decryptVocabRef(card.vocabRef, USER);
+    if (!ref.ok) throw new Error('ref');
+    for (const over of [{ isProof: true }, { kind: 'intro' as const }]) {
+      const forged = await encryptVocabRef({ ...ref.value, ...over, userId: USER });
+      expect(await skipListening({ userId: USER, vocabRef: forged })).toEqual({
+        ok: false,
+        error: 'INVALID',
+      });
+    }
+  });
+
+  it('a new word heard first can still be proven ("I know" on audio_to_l1)', async () => {
+    let card: Awaited<ReturnType<typeof served>> | null = null;
+    // A new word's card seed is fixed per learner and item: try each word.
+    for (const item of VOICED) {
+      const c = await served({ itemId: item.itemId });
+      if (c.card.mode === 'audio_to_l1') {
+        card = c;
+        break;
+      }
+    }
+    if (card === null) throw new Error('no new word served by ear');
+    expect(card.canProve).toBe(true);
+    const proof = await startVocabProof({ userId: USER, vocabRef: card.vocabRef });
+    expect(proof).toMatchObject({
+      ok: true,
+      value: { isProof: true, card: { mode: 'cued_recall' } },
+    });
+  });
+
+  it('the intro card carries the word clip (the feedback: see audio_to_l1 above)', async () => {
+    nextVocab.mockResolvedValueOnce(selection());
+    const intro = await load();
+    expect(intro).toMatchObject({
+      ok: true,
+      value: { status: 'intro', word: { audioUrl: APPLE_CLIP } },
+    });
   });
 });

@@ -3,6 +3,7 @@
 import { PRACTICE_GAP } from '@englishlearn/db/schemas';
 import type {
   ChoiceVariantId,
+  TextVariantId,
   VocabCardView,
   VocabIntroView,
   VocabVariantId,
@@ -12,6 +13,7 @@ import { Check, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ComponentType, ReactNode, RefObject } from 'react';
 import type { VocabCardPayload, VocabFeedback } from '@/lib/vocab-session';
+import { AudioButton, type AudioHandle } from '../_components/audio-button';
 
 /**
  * The player's renderer registry (B6.3), keyed by variant id like the
@@ -26,6 +28,8 @@ export type PromptProps<M extends VocabVariantId> = {
   view: ViewOf<M>;
   card: VocabCardPayload;
   feedback: VocabFeedback | null;
+  /** A listening card's clip, for the player's replay key (`R`). */
+  audioRef?: RefObject<AudioHandle | null>;
 };
 
 export type AnswerProps<M extends VocabVariantId> = {
@@ -106,7 +110,82 @@ export const VOCAB_RENDERERS: { readonly [M in VocabVariantId]: VocabRenderer<M>
     Prompt: ({ view }) => <GlossPrompt gloss={view.gloss} />,
     Answer: (props) => <TextAnswer {...props} />,
   },
+  audio_to_l1: {
+    // The word read aloud (B6.5 audio), played on arrival: choose its meaning.
+    Prompt: ({ view, audioRef }) => <ListenPrompt audioUrl={view.audioUrl} audioRef={audioRef} />,
+    Answer: (props) => <ChoiceAnswer {...props} optionLang={undefined} />,
+  },
+  dictation: {
+    // The word read aloud (B6.5 audio), played on arrival: type it.
+    // No R hint: focus is in the answer field, where R types (Shift+Tab reaches the button).
+    Prompt: ({ view, audioRef }) => (
+      <ListenPrompt audioUrl={view.audioUrl} audioRef={audioRef} replayKey={false} />
+    ),
+    Answer: (props) => <TextAnswer {...props} />,
+  },
 };
+
+/**
+ * A listening card's prompt: one large play button, keyed by its clip so a
+ * new card starts fresh and plays once on arrival.
+ */
+function ListenPrompt({
+  audioUrl,
+  audioRef,
+  replayKey = true,
+}: {
+  audioUrl: string;
+  audioRef?: RefObject<AudioHandle | null>;
+  /** Show the R hint (not while focus is in the answer field). */
+  replayKey?: boolean;
+}) {
+  const t = useTranslations('student.words.audio');
+  return (
+    <div className="flex items-center gap-3" data-listen="">
+      <AudioButton
+        key={audioUrl}
+        ref={audioRef}
+        src={audioUrl}
+        autoPlay
+        size="lg"
+        label={t('listenAgain')}
+        unavailableLabel={t('unavailable')}
+      />
+      <span className="inline-flex items-center gap-2 text-sm text-ink-muted">
+        {t('listenAgain')}
+        {replayKey ? <KeyHint>R</KeyHint> : null}
+      </span>
+    </div>
+  );
+}
+
+/** A word's clip next to its heading (intro card, feedback, word page). */
+export function WordAudio({ audioUrl }: { audioUrl: string | null }) {
+  const t = useTranslations('student.words.audio');
+  if (audioUrl === null) return null;
+  return (
+    <AudioButton
+      key={audioUrl}
+      src={audioUrl}
+      label={t('playWord')}
+      unavailableLabel={t('unavailable')}
+    />
+  );
+}
+
+/** An example sentence's clip (intro card, word page). */
+export function SentenceAudio({ audioUrl }: { audioUrl: string | null | undefined }) {
+  const t = useTranslations('student.words.audio');
+  if (audioUrl == null) return null;
+  return (
+    <AudioButton
+      key={audioUrl}
+      src={audioUrl}
+      label={t('playSentence')}
+      unavailableLabel={t('unavailable')}
+    />
+  );
+}
 
 /**
  * A CMUdict transcription (General American, B6.4a) with its region tag:
@@ -143,9 +222,9 @@ function EnToL1Prompt({ view, card }: PromptProps<'en_to_l1'>) {
 }
 
 /**
- * A new word's intro card (B6.5): the word as the heading, its part of
- * speech and IPA (none when null — there is no audio slot before B6.4b), the
- * meaning (gloss below B1, English definition from B1), one example with its
+ * A new word's intro card (B6.5): the word as the heading with its clip
+ * (a button, never autoplay — B6.5 audio), its part of speech and IPA (none
+ * when null), the meaning (gloss below B1, English definition from B1), one example with its
  * translation and up to two collocations. The actions are the player's: it
  * owns the request and the keys; focus starts on Continue.
  */
@@ -156,13 +235,16 @@ export function VocabIntroCard({ word, actions }: { word: VocabIntroView; action
     <section aria-labelledby="vocab-intro-word" className="flex flex-col gap-5" data-intro="">
       <p className="text-sm font-medium text-ink-muted">{t('intro.badge')}</p>
       <div className="flex flex-col gap-1">
-        <h2
-          id="vocab-intro-word"
-          lang="en"
-          className="font-content text-[2rem] leading-tight text-ink"
-        >
-          {word.word}
-        </h2>
+        <div className="flex items-center gap-3">
+          <h2
+            id="vocab-intro-word"
+            lang="en"
+            className="font-content text-[2rem] leading-tight text-ink"
+          >
+            {word.word}
+          </h2>
+          <WordAudio audioUrl={word.audioUrl} />
+        </div>
         <p className="text-sm text-ink-muted">
           <span>{t('pos', { pos: word.pos })}</span>
           {word.ipa ? <IpaTag ipa={word.ipa} className="ml-2" /> : null}
@@ -177,9 +259,12 @@ export function VocabIntroCard({ word, actions }: { word: VocabIntroView; action
       </p>
       {example ? (
         <div className="flex flex-col gap-1 border-l-2 border-line pl-3" data-intro-example="">
-          <p lang="en" className="font-content text-lg text-ink">
-            {example.sentence}
-          </p>
+          <div className="flex items-start gap-3">
+            <p lang="en" className="flex-1 font-content text-lg text-ink">
+              {example.sentence}
+            </p>
+            <SentenceAudio audioUrl={example.audioUrl} />
+          </div>
           {example.translation ? (
             <p className="text-sm text-ink-muted">{example.translation}</p>
           ) : null}
@@ -270,13 +355,7 @@ function ChoiceAnswer({
   );
 }
 
-function TextAnswer({
-  answered,
-  disabled,
-  text,
-  onText,
-  inputRef,
-}: AnswerProps<'cued_recall' | 'full_recall'>) {
+function TextAnswer({ answered, disabled, text, onText, inputRef }: AnswerProps<TextVariantId>) {
   const t = useTranslations('student.words.player');
   if (answered) return null;
   return (

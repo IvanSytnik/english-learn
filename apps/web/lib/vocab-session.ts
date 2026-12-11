@@ -8,6 +8,7 @@ import {
   buildVocabIntro,
   buildVocabVariant,
   type CEFRLevel,
+  type ChoiceVariantId,
   cardSeed,
   glossOf,
   gradeVocabAnswer,
@@ -20,6 +21,8 @@ import {
   type VocabIntroView,
   type VocabLocale,
   type VocabMode,
+  type VocabVariantId,
+  vocabVariant,
 } from '@englishlearn/learner-model';
 import type { VocabAttemptAnalytics, VocabSessionScope } from '@englishlearn/learner-model/service';
 import { decryptVocabRef, encryptVocabRef, type VocabRef } from '@/lib/crypto/vocab-ref';
@@ -109,6 +112,8 @@ export type VocabFeedback = {
     /** The English definition. */
     definition: string;
     example: { sentence: string; translation: string | null } | null;
+    /** The word read aloud (B6.5 audio); null: no clip. */
+    audioUrl: string | null;
   };
   /** A passed proof: the word is scheduled as known. */
   proven: boolean;
@@ -152,6 +157,7 @@ function serve(
   userId: string,
   ref: VocabRef & { mode: VocabMode },
   learnerLevel: CEFRLevel | null,
+  listening: boolean,
 ) {
   const target = pool.byItemId.get(ref.itemId);
   if (!target) return null;
@@ -162,6 +168,7 @@ function serve(
     locale: ref.locale,
     seed: seedOf(userId, ref),
     learnerLevel,
+    listening,
   });
   return { target, card };
 }
@@ -175,13 +182,17 @@ function optionItemIds(pool: VocabPool, lexemeIds: readonly string[]): string[] 
 const hintFor = (lemma: string, ref: VocabRef): string | null =>
   ref.mode === 'full_recall' && !ref.isProof ? recallCue(lemma) : null;
 
-/** The next word for the learner, as a client-safe card. */
+/**
+ * The next word for the learner, as a client-safe card. `listening: false`
+ * ("Can't listen now", B6.5 audio): no card whose prompt is a sound.
+ */
 export async function loadNextVocabCard(args: {
   userId: string;
   uiLocale: Locale;
   timeZone: unknown;
   scope?: VocabSessionScope;
   excludeItemIds?: readonly string[];
+  listening?: boolean;
 }): Promise<Result<NextVocabCard, VocabSessionError>> {
   const { userId } = args;
   const [selection, locale, pool] = await Promise.all([
@@ -238,7 +249,13 @@ export async function loadNextVocabCard(args: {
     };
   }
 
-  const card = await questionPayload(pool, userId, ref, selection.learnerLevel);
+  const card = await questionPayload(
+    pool,
+    userId,
+    ref,
+    selection.learnerLevel,
+    args.listening ?? true,
+  );
   if (!card) return { ok: false, error: 'NOT_FOUND' };
   return { ok: true, value: { status: 'card', ...card, remainingNew: selection.remainingNew } };
 }
@@ -253,8 +270,9 @@ async function questionPayload(
   userId: string,
   ref: VocabRef & { mode: VocabMode },
   learnerLevel: CEFRLevel | null,
+  listening: boolean,
 ): Promise<VocabCardPayload | null> {
-  const built = serve(pool, userId, ref, learnerLevel);
+  const built = serve(pool, userId, ref, learnerLevel, listening);
   if (!built) return null;
   const { view, key } = built.card;
   // The served variant is the view's: the rung's pick, or the cloze fallback.
@@ -270,7 +288,8 @@ async function questionPayload(
     card: view,
     pos: built.target.pos,
     hint: hintFor(built.target.lemma, served),
-    canProve: ref.lastReviewAt === null && view.mode === 'en_to_l1',
+    // A never-answered word's first rung, by eye or by ear (B6.5 audio).
+    canProve: ref.lastReviewAt === null && vocabVariant(view.mode).rung === 'en_to_l1',
     isProof: false,
   };
 }
@@ -289,6 +308,7 @@ export async function loadCardAfterIntro(args: {
   timeZone: unknown;
   scope?: VocabSessionScope;
   excludeItemIds?: readonly string[];
+  listening?: boolean;
   introRef: string;
 }): Promise<Result<NextVocabCard, VocabSessionError>> {
   const { userId, introRef, ...rest } = args;
@@ -305,10 +325,40 @@ export async function loadCardAfterIntro(args: {
 
   // The first rung (en_to_l1 has no level-dependent variant): no level needed.
   const question = { ...intro, kind: 'question', mode: 'en_to_l1', lastReviewAt: null } as const;
-  const card = await questionPayload(pool, userId, question, null);
+  const card = await questionPayload(pool, userId, question, null, rest.listening ?? true);
   if (!card) return { ok: false, error: 'NOT_FOUND' };
   return { ok: true, value: { status: 'card', ...card, remainingNew } };
 }
+
+/**
+ * "Can't listen now" (B6.5 audio): the same word on the same rung, as the
+ * rung's card without sound — nothing recorded. Only a question whose prompt
+ * is a sound can be swapped; anything else is INVALID, like a tampered ref.
+ * The swapped-out card stays answerable, but the word's review moment is
+ * sealed in both: whichever is answered first is recorded, the other is
+ * stale.
+ */
+export async function skipListening(args: {
+  userId: string;
+  vocabRef: string;
+}): Promise<Result<VocabCardPayload, VocabSessionError>> {
+  const { userId } = args;
+  const decrypted = await decryptVocabRef(args.vocabRef, userId);
+  if (!decrypted.ok) return { ok: false, error: 'INVALID' };
+  const ref = decrypted.value;
+  if (ref.kind !== 'question' || ref.isProof || !LISTENING_VARIANTS.has(ref.mode)) {
+    return { ok: false, error: 'INVALID' };
+  }
+  const pool = await getVocabPool();
+  // The audio variants sit on rungs with no level-dependent variant.
+  const rung = { ...ref, mode: vocabVariant(ref.mode).rung };
+  const card = await questionPayload(pool, userId, rung, null, false);
+  if (!card) return { ok: false, error: 'NOT_FOUND' };
+  return { ok: true, value: card };
+}
+
+/** The cards whose prompt is a sound: what "Can't listen now" swaps out. */
+const LISTENING_VARIANTS: ReadonlySet<string> = new Set(['audio_to_l1', 'dictation']);
 
 /**
  * "I know this word": swap a new word's first card for one cued recall
@@ -326,7 +376,7 @@ export async function startVocabProof(args: {
   const ref = decrypted.value;
   // A proof is offered once, for a word never answered: not from a proof,
   // not from a later rung.
-  if (ref.isProof || ref.lastReviewAt !== null || ref.mode !== 'en_to_l1') {
+  if (ref.isProof || ref.lastReviewAt !== null || vocabVariant(ref.mode).rung !== 'en_to_l1') {
     return { ok: false, error: 'INVALID' };
   }
   const pool = await getVocabPool();
@@ -392,6 +442,9 @@ async function proofCard(
   };
 }
 
+const isChoiceVariant = (id: VocabVariantId): id is ChoiceVariantId =>
+  vocabVariant(id).keyKind === 'choice';
+
 const toVocabAnswer = (answer: VocabSubmission['answer']): VocabAnswer =>
   answer.type === 'choice'
     ? { kind: 'choice', index: answer.index }
@@ -446,10 +499,9 @@ export async function submitVocabAttempt(
   // spellings and synonyms, rebuilt for the served mode and language.
   let key: VocabGradingKey | null = null;
   if (ref.correctIndex !== null) {
-    if (ref.mode === 'cued_recall' || ref.mode === 'full_recall') {
-      return { ok: false, error: 'INVALID' };
-    }
-    key = { kind: 'choice', mode: ref.mode, correctIndex: ref.correctIndex };
+    const { mode } = ref;
+    if (!isChoiceVariant(mode)) return { ok: false, error: 'INVALID' };
+    key = { kind: 'choice', mode, correctIndex: ref.correctIndex };
   } else {
     const rebuilt = rebuild(pool, userId, ref)?.card.key;
     if (rebuilt?.kind === 'text') key = rebuilt;
@@ -515,6 +567,7 @@ export async function submitVocabAttempt(
               translation: ref.locale === 'en' ? null : (example.translation[ref.locale] ?? null),
             }
           : null,
+        audioUrl: target.audioUrl,
       },
       proven: ref.isProof && recorded.rating === 'EASY',
       review: reviewFor(recorded.scheduledDays),

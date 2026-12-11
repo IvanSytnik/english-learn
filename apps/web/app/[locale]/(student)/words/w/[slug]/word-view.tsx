@@ -16,7 +16,7 @@ import {
 } from '../../../actions/vocab-preferences';
 import { AddToListMenu } from '../../_components/add-to-list-menu';
 import { StageBadge } from '../../_components/stage-badge';
-import { IpaTag } from '../../practice/vocab-renderers';
+import { IpaTag, SentenceAudio, WordAudio } from '../../practice/vocab-renderers';
 
 const PREFERENCE_AFTER: Record<WordPreferenceChange, WordPreference> = {
   prioritize: 'PRIORITIZED',
@@ -95,9 +95,12 @@ export function WordView({ view }: { view: WordPageView }) {
       </div>
 
       <header className="flex flex-col gap-3">
-        <h1 lang="en" className="font-content text-4xl text-ink">
-          {view.headword}
-        </h1>
+        <div className="flex items-center gap-3">
+          <h1 lang="en" className="font-content text-4xl text-ink">
+            {view.headword}
+          </h1>
+          <WordAudio audioUrl={view.audioUrl} />
+        </div>
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-sm text-ink-muted">{tp('pos', { pos: view.pos })}</span>
           <span className="font-mono text-sm text-ink-muted" data-level="">
@@ -204,9 +207,12 @@ export function WordView({ view }: { view: WordPageView }) {
                 className="flex flex-col gap-1 border-l-2 border-line pl-3"
                 data-example=""
               >
-                <p lang="en" className="font-content text-lg text-ink">
-                  {ex.sentence}
-                </p>
+                <div className="flex items-start gap-3">
+                  <p lang="en" className="flex-1 font-content text-lg text-ink">
+                    {ex.sentence}
+                  </p>
+                  <SentenceAudio audioUrl={ex.audioUrl} />
+                </div>
                 {ex.translation ? (
                   <p lang={view.glossLang} className="text-sm text-ink-muted">
                     {ex.translation}

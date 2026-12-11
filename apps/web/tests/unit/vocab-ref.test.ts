@@ -169,14 +169,14 @@ describe('vocab references', () => {
   });
 
   it('accepts the B6.5 card variants as the served mode', async () => {
-    for (const m of ['definition_to_en', 'collocation']) {
+    for (const m of ['definition_to_en', 'collocation', 'audio_to_l1', 'dictation']) {
       expect(await decryptVocabRef(await forged({ ...valid, m }), 'user_1', NOW)).toMatchObject({
         ok: true,
         value: { mode: m },
       });
     }
     // Accepted by the payload schema, but no card serves them yet: not a ref.
-    for (const m of ['audio_to_l1', 'dictation', 'level_up']) {
+    for (const m of ['level_up']) {
       expect(await decryptVocabRef(await forged({ ...valid, m }), 'user_1', NOW)).toEqual({
         ok: false,
         error: 'INVALID',

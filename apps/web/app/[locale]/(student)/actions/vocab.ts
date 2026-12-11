@@ -16,9 +16,11 @@ import {
   loadCardAfterIntro,
   loadNextVocabCard,
   type NextVocabCard,
+  skipListening,
   startVocabProof,
   startWordProof,
   submitVocabAttempt,
+  type VocabCardPayload,
   type VocabProofStart,
   type VocabSubmitOutcome,
 } from '@/lib/vocab-session';
@@ -52,6 +54,8 @@ const NextSchema = z.object({
   timeZone: TimeZoneSchema,
   /** The intro card just shown (B6.5): its word's first question, not a new selection. */
   afterIntro: VocabRefSchema.optional(),
+  /** False after "Can't listen now" (B6.5 audio): no card whose prompt is a sound. */
+  listening: z.boolean().optional(),
 });
 
 const ProofSchema = z.object({ vocabRef: VocabRefSchema });
@@ -109,7 +113,7 @@ export async function nextVocabCardAction(
   const userId = user.value.id;
   const parsed = NextSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: 'INVALID' };
-  const { scope, recentVocabRefs = [], timeZone, afterIntro } = parsed.data;
+  const { scope, recentVocabRefs = [], timeZone, afterIntro, listening } = parsed.data;
 
   return guarded('nextVocabCard', async () => {
     // The recent list only steers selection: a ref that does not decrypt for
@@ -124,11 +128,28 @@ export async function nextVocabCardAction(
       scope,
       // Oldest first: also the concept spread's "last served" (B6.2).
       excludeItemIds: recent.flatMap((r) => (r.ok ? [r.value.itemId] : [])),
+      listening,
     };
     return afterIntro === undefined
       ? loadNextVocabCard(args)
       : loadCardAfterIntro({ ...args, introRef: afterIntro });
   });
+}
+
+/**
+ * "Can't listen now" (B6.5 audio): the listening card `vocabRef` swapped for
+ * its rung's card without sound — the same word, nothing recorded.
+ */
+export async function skipListeningAction(
+  input: z.input<typeof ProofSchema>,
+): Promise<Result<VocabCardPayload, VocabActionError>> {
+  const user = await authorizeAction('STUDENT');
+  if (!user.ok) return user;
+  const parsed = ProofSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: 'INVALID' };
+  return guarded('skipListening', () =>
+    skipListening({ userId: user.value.id, vocabRef: parsed.data.vocabRef }),
+  );
 }
 
 /** "I know this word": the one cued recall check that proves it. */

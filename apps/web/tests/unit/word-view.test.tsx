@@ -57,12 +57,13 @@ const VIEW: WordPageView = {
   pos: 'NOUN',
   level: 'A2',
   ipa: 'ˈlʌɡɪdʒ',
+  audioUrl: null,
   gloss: 'багаж',
   glossLang: 'ru',
   definition: 'bags and cases that you take with you when you travel',
   examples: [
-    { sentence: 'My luggage is heavy.', translation: 'Мой багаж тяжёлый.' },
-    { sentence: 'Where is the luggage?', translation: null },
+    { sentence: 'My luggage is heavy.', translation: 'Мой багаж тяжёлый.', audioUrl: null },
+    { sentence: 'Where is the luggage?', translation: null, audioUrl: null },
   ],
   collocations: ['heavy luggage', 'luggage allowance'],
   topic: { id: 'travel', title: 'Travel' },
@@ -141,6 +142,24 @@ describe('the word page (B6.8)', () => {
       'heavy luggage',
       'luggage allowance',
     ]);
+  });
+
+  it('the clips (B6.5 audio): a button for the word and each voiced example; none without', () => {
+    const clip = (c: string) => `https://cdn.example.com/audio/vocab/${c.repeat(64)}.mp3`;
+    const [first, second] = VIEW.examples;
+    if (!first || !second) throw new Error('fixture');
+    const { unmount } = renderView({
+      audioUrl: clip('a'),
+      examples: [{ ...first, audioUrl: clip('b') }, second],
+    });
+    expect(screen.getByRole('button', { name: en.student.words.audio.playWord })).toBeVisible();
+    expect(
+      screen.getAllByRole('button', { name: en.student.words.audio.playSentence }),
+    ).toHaveLength(1);
+    unmount();
+    renderView();
+    expect(screen.queryByRole('button', { name: en.student.words.audio.playWord })).toBeNull();
+    expect(screen.queryByRole('button', { name: en.student.words.audio.playSentence })).toBeNull();
   });
 
   it('a word without IPA, definition, examples or collocations shows none of their sections', () => {

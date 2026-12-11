@@ -1,7 +1,8 @@
 /**
  * Keyboard map for the vocabulary player:
  *   1–4 choose · 0 "I don't know" · K "I know this word" (new word) · H hint
- *   (full recall) · Enter check/continue · Esc pause
+ *   (full recall) · R listen again (a listening card, B6.5 audio) · Enter
+ *   check/continue · Esc pause
  *
  * Pure so the input guard is unit-testable: while focus is in the answer
  * field only Enter and Esc act — typing "k", "h", "0" or "1" into a recall
@@ -27,6 +28,7 @@ export type VocabShortcutAction =
   | { type: 'dontKnow' }
   | { type: 'know' }
   | { type: 'toggleHint' }
+  | { type: 'replay' }
   | { type: 'enter' }
   | { type: 'pause' };
 
@@ -40,6 +42,8 @@ export type VocabShortcutContext = {
   canProve: boolean;
   /** Full recall outside a proof: `H` reveals the first-letter mask. */
   hasHint: boolean;
+  /** A listening card (B6.5 audio): `R` plays the clip again. */
+  hasAudio?: boolean;
 };
 
 export function resolveVocabShortcut(
@@ -64,6 +68,7 @@ export function resolveVocabShortcut(
   if (digit === 0) return { type: 'dontKnow' };
   if (isLetter(event, 'K') && ctx.canProve) return { type: 'know' };
   if (isLetter(event, 'H') && ctx.hasHint) return { type: 'toggleHint' };
+  if (isLetter(event, 'R') && ctx.hasAudio) return { type: 'replay' };
   return null;
 }
 

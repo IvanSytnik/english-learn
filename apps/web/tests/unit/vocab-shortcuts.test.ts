@@ -43,6 +43,16 @@ describe('resolveVocabShortcut', () => {
     expect(resolveVocabShortcut(us('h'), ctx({ hasHint: false }))).toBeNull();
   });
 
+  it('R replays a listening card (B6.5 audio) — only there, never while typing', () => {
+    expect(resolveVocabShortcut(us('r'), ctx({ hasAudio: true }))).toEqual({ type: 'replay' });
+    expect(resolveVocabShortcut(us('R'), ctx({ hasAudio: true }))).toEqual({ type: 'replay' });
+    expect(resolveVocabShortcut(us('r'), ctx())).toBeNull();
+    expect(resolveVocabShortcut(us('r'), ctx({ hasAudio: false }))).toBeNull();
+    const dictation = ctx({ hasAudio: true, inTextField: true, optionCount: 0 });
+    expect(resolveVocabShortcut(us('r'), dictation)).toBeNull();
+    expect(resolveVocabShortcut(us('r'), ctx({ hasAudio: true, phase: 'feedback' }))).toBeNull();
+  });
+
   it('digits beyond the options, or in recall, choose nothing', () => {
     expect(resolveVocabShortcut(us('1'), ctx({ optionCount: 0 }))).toBeNull();
     expect(resolveVocabShortcut(us('5'), ctx())).toBeNull();

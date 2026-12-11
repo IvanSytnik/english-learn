@@ -44,13 +44,15 @@ export type WordPageView = {
   pos: PartOfSpeechValue;
   level: CefrLevelValue;
   ipa: string | null;
+  /** The word read aloud (B6.5 audio); null: no clip yet. */
+  audioUrl: string | null;
   /** In the learner's language (native, else the interface's); English definition as fallback. */
   gloss: string;
   /** The language of the gloss and the example translations (`lang`). */
   glossLang: VocabLocale;
   /** The English definition, or null when the gloss already is it. */
   definition: string | null;
-  examples: { sentence: string; translation: string | null }[];
+  examples: { sentence: string; translation: string | null; audioUrl: string | null }[];
   collocations: string[];
   /** The topic page the word is listed on, or null for a word outside the taxonomy. */
   topic: { id: VocabTopicId; title: string } | null;
@@ -104,12 +106,14 @@ export async function loadWordPage(args: {
     pos: row.pos,
     level: row.cefrLevel,
     ipa: row.ipa,
+    audioUrl: row.audioUrl,
     gloss,
     glossLang: locale,
     definition: row.definitions.en === gloss ? null : row.definitions.en,
     examples: row.examples.map((ex) => ({
       sentence: ex.sentence,
       translation: locale === 'en' ? null : (ex.translation[locale] ?? null),
+      audioUrl: ex.audioUrl ?? null,
     })),
     collocations: [...row.collocations],
     topic: concept

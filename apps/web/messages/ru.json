@@ -411,7 +411,9 @@
           "cloze": "Выберите слово, которое подходит в пропуск.",
           "collocation": "Выберите слово, которое дополняет словосочетание.",
           "cued_recall": "Напишите английское слово. Первая буква подсказана.",
-          "full_recall": "Напишите английское слово."
+          "full_recall": "Напишите английское слово.",
+          "audio_to_l1": "Послушайте и выберите перевод.",
+          "dictation": "Послушайте и напишите английское слово."
         },
         "intro": {
           "badge": "Новое слово",
@@ -424,10 +426,12 @@
         "ipaLabel": "произношение (США)",
         "answerLabel": "Ваш ответ",
         "know": "Я знаю это слово",
+        "cantListen": "Не могу сейчас слушать",
         "synonym": "Это слово значит то же самое, но мы ждём другое. Попробуйте ещё раз.",
         "stale": "На это слово уже ответили в другой вкладке. Вот следующее.",
         "proven": "Доказано: слово отмечено как известное",
         "proofFailed": "Не удалось начать проверку. Проверьте соединение и попробуйте ещё раз.",
+        "skipListeningFailed": "Не удалось переключиться на карточку без звука. Проверьте подключение и попробуйте ещё раз.",
         "nextFailed": "Не удалось загрузить следующее слово. Проверьте соединение и попробуйте ещё раз.",
         "loading": "Загружаем следующее слово…",
         "done": {
@@ -443,6 +447,12 @@
           "again": "Ещё сессия",
           "overview": "Назад к словарю"
         }
+      },
+      "audio": {
+        "playWord": "Прослушать слово",
+        "playSentence": "Прослушать предложение",
+        "listenAgain": "Прослушать ещё раз",
+        "unavailable": "Аудио недоступно"
       },
       "lists": {
         "title": "Мои списки слов",
@@ -777,6 +787,8 @@
       "wordnetText": "Когда вы вставляете список слов, неправильные формы вроде went, children или better сопоставляются со словарными словами по спискам исключений WordNet 3.0 (Принстонский университет).",
       "wordnetCitation": "Christiane Fellbaum (ed.), WordNet: An Electronic Lexical Database. Cambridge, MA: MIT Press, 1998.",
       "wordnetLicence": "WordNet Release 3.0\n\nThis software and database is being provided to you, the LICENSEE, by\nPrinceton University under the following license.  By obtaining, using\nand/or copying this software and database, you agree that you have\nread, understood, and will comply with these terms and conditions.:\n\nPermission to use, copy, modify and distribute this software and\ndatabase and its documentation for any purpose and without fee or\nroyalty is hereby granted, provided that you agree to comply with\nthe following copyright notice and statements, including the disclaimer,\nand that the same appear on ALL copies of the software, database and\ndocumentation, including modifications that you make for internal\nuse or for distribution.\n\nWordNet 3.0 Copyright 2006 by Princeton University.  All rights reserved.\n\nTHIS SOFTWARE AND DATABASE IS PROVIDED \"AS IS\" AND PRINCETON\nUNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR\nIMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON\nUNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-\nABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE\nOF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT\nINFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR\nOTHER RIGHTS.\n\nThe name of Princeton University or Princeton may not be used in\nadvertising or publicity pertaining to distribution of the software\nand/or database.  Title to copyright in this software, database and\nany associated documentation shall at all times remain with\nPrinceton University and LICENSEE agrees to preserve same.",
+      "ttsTitle": "Аудио",
+      "ttsText": "Слова и примеры озвучены моделью синтеза речи Kokoro-82M (hexgrad, v1.0), выпущенной под лицензией Apache 2.0, голосом af_heart. В её обучающие данные входят база SIWIS French speech synthesis database (CC BY 4.0) и Koniwa (tnc, CC BY 3.0). Записи сгенерированы нами; омографы читаются по американскому произношению, указанному у слова.",
       "aiTitle": "Контент, созданный с помощью ИИ",
       "aiText": "Толкования слов, переводы, примеры предложений и словосочетания созданы с помощью ИИ и выборочно проверены человеком. Если что-то на карточке выглядит неверно, нажмите «Сообщить об ошибке» на этой карточке — мы исправим.",
       "fontsTitle": "Шрифты",

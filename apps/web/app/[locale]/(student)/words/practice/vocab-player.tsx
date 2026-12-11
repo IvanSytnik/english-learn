@@ -31,18 +31,29 @@ import { browserTimeZone } from '../../_components/browser-time-zone';
 import { FeedbackDialog } from '../../_components/feedback-dialog';
 import {
   nextVocabCardAction,
+  skipListeningAction,
   startVocabProofAction,
   startWordProofAction,
   submitVocabAttemptAction,
 } from '../../actions/vocab';
 import { AddToListMenu } from '../_components/add-to-list-menu';
-import { IpaTag, VocabCardAnswer, VocabCardPrompt, VocabIntroCard } from './vocab-renderers';
+import type { AudioHandle } from '../_components/audio-button';
+import {
+  IpaTag,
+  VocabCardAnswer,
+  VocabCardPrompt,
+  VocabIntroCard,
+  WordAudio,
+} from './vocab-renderers';
 import { VocabSessionSummary } from './vocab-session-summary';
 
 /** Cards per session (client-enforced, like the exercise player's length). */
 export const VOCAB_SESSION_LENGTH = 15;
 
 type Answer = VocabSubmission['answer'];
+
+/** The cards whose prompt is a sound (B6.5 audio): R replays, "Can't listen now" swaps. */
+const isListeningCard = (mode: string) => mode === 'audio_to_l1' || mode === 'dictation';
 type Notice = 'synonym' | 'stale' | null;
 
 /**
@@ -109,6 +120,8 @@ export function VocabPlayer({
   const [nextFailed, setNextFailed] = useState(false);
   const [proofFailed, setProofFailed] = useState<ProofSource | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  /** "Can't listen now" failed to reach the server: Retry asks again. */
+  const [skipFailed, setSkipFailed] = useState(false);
 
   const busy = useRef(false);
   const shownAt = useRef(Date.now());
@@ -124,6 +137,10 @@ export function VocabPlayer({
   const continueRef = useRef<HTMLButtonElement>(null);
   const introContinueRef = useRef<HTMLButtonElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
+  const audioRef = useRef<AudioHandle>(null);
+  // "Can't listen now" (B6.5 audio): no listening card for the rest of this
+  // page — every next card is asked for without sound.
+  const listening = useRef(true);
 
   const view = card?.card ?? null;
   const isChoice = view !== null && 'options' in view;
@@ -132,6 +149,7 @@ export function VocabPlayer({
   const offersProof = card?.canProve === true && !card.isProof;
   const offersHint = card !== null && card.hint !== null && !card.isProof;
   const canProve = offersProof && phase === 'answering';
+  const offersSkipListening = view !== null && isListeningCard(view.mode) && !card?.isProof;
 
   const show = useCallback((next: VocabCardPayload) => {
     setCard(next);
@@ -149,7 +167,7 @@ export function VocabPlayer({
 
   // Focus goes where the next action is: Retry after a lost request, the
   // answer field or the prompt for a card, Continue once feedback is in.
-  const anyRetry = unsent !== null || nextFailed || proofFailed !== null;
+  const anyRetry = unsent !== null || nextFailed || proofFailed !== null || skipFailed;
   useEffect(() => {
     if (anyRetry) {
       retryRef.current?.focus();
@@ -169,6 +187,7 @@ export function VocabPlayer({
       setError(false);
       setNextFailed(false);
       setProofFailed(null);
+      setSkipFailed(false);
       startTransition(async () => {
         let res: Awaited<ReturnType<typeof nextVocabCardAction>>;
         try {
@@ -179,6 +198,7 @@ export function VocabPlayer({
               scope,
               recentVocabRefs: recentRefs,
               ...(afterIntro === undefined ? {} : { afterIntro }),
+              ...(listening.current ? {} : { listening: false }),
             }),
           );
         } catch {
@@ -344,6 +364,39 @@ export function VocabPlayer({
     [loadNext, recent, show],
   );
 
+  // "Can't listen now": the same word on the same rung, without sound; no
+  // listening card for the rest of the page. Nothing is recorded, so a lost
+  // reply is safe to ask again.
+  const skipListening = useCallback(() => {
+    if (!card || !offersSkipListening || phase !== 'answering' || busy.current) return;
+    busy.current = true;
+    listening.current = false;
+    setPhase('submitting');
+    setError(false);
+    setSkipFailed(false);
+    const { vocabRef } = card;
+    startTransition(async () => {
+      let res: Awaited<ReturnType<typeof skipListeningAction>>;
+      try {
+        res = await callServerAction(() => skipListeningAction({ vocabRef }));
+      } catch {
+        busy.current = false;
+        setSkipFailed(true);
+        setPhase('answering');
+        return;
+      }
+      busy.current = false;
+      if (!res.ok) {
+        setError(true);
+        setPhase('answering');
+        return;
+      }
+      setNotice(null);
+      // The same word: it is in the recent list already.
+      show(res.value);
+    });
+  }, [card, offersSkipListening, phase, show]);
+
   const startProof = useCallback(() => {
     if (!card || !offersProof || phase !== 'answering') return;
     requestProof({ from: 'answering', vocabRef: card.vocabRef });
@@ -410,6 +463,7 @@ export function VocabPlayer({
       optionCount,
       canProve,
       hasHint: offersHint,
+      hasAudio: offersSkipListening,
     });
     if (!action) return;
     event.preventDefault();
@@ -432,6 +486,9 @@ export function VocabPlayer({
         break;
       case 'toggleHint':
         toggleHint();
+        break;
+      case 'replay':
+        audioRef.current?.play();
         break;
     }
   });
@@ -457,11 +514,13 @@ export function VocabPlayer({
   const answered = feedback !== null;
   const retry = unsent
     ? { text: tl('player.sendFailed'), onClick: () => submit(unsent.answer, unsent.timeMs) }
-    : proofFailed
-      ? { text: t('proofFailed'), onClick: () => requestProof(proofFailed) }
-      : nextFailed
-        ? { text: t('nextFailed'), onClick: () => loadNext(recent, intro?.vocabRef) }
-        : null;
+    : skipFailed
+      ? { text: t('skipListeningFailed'), onClick: skipListening }
+      : proofFailed
+        ? { text: t('proofFailed'), onClick: () => requestProof(proofFailed) }
+        : nextFailed
+          ? { text: t('nextFailed'), onClick: () => loadNext(recent, intro?.vocabRef) }
+          : null;
 
   return (
     <main className="mx-auto flex w-full max-w-[62ch] flex-col gap-6 px-4 py-6">
@@ -505,7 +564,7 @@ export function VocabPlayer({
             tabIndex={-1}
             className="flex flex-col gap-1 outline-none"
           >
-            <VocabCardPrompt view={view} card={card} feedback={feedback} />
+            <VocabCardPrompt view={view} card={card} feedback={feedback} audioRef={audioRef} />
           </div>
 
           <VocabCardAnswer
@@ -577,6 +636,17 @@ export function VocabPlayer({
                 >
                   {tl('player.hint')}
                   <KeyHint>H</KeyHint>
+                </button>
+              ) : null}
+              {offersSkipListening ? (
+                <button
+                  type="button"
+                  className={quietButton}
+                  onClick={skipListening}
+                  disabled={phase !== 'answering'}
+                  data-skip-listening=""
+                >
+                  {t('cantListen')}
                 </button>
               ) : null}
             </div>
@@ -706,6 +776,7 @@ function WordFeedback({
           {word.lemma}
         </span>
         {word.ipa ? <IpaTag ipa={word.ipa} className="text-sm text-ink-muted" /> : null}
+        <WordAudio audioUrl={word.audioUrl} />
       </p>
       <p className="text-ink">{word.gloss}</p>
       {word.definition !== word.gloss ? (

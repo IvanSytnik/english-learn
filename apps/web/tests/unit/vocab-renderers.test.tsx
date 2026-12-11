@@ -1,12 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { createRef } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type AnswerProps,
   VOCAB_RENDERERS,
   VocabCardAnswer,
   VocabCardPrompt,
+  VocabIntroCard,
 } from '@/app/[locale]/(student)/words/practice/vocab-renderers';
 import type { VocabCardPayload, VocabFeedback } from '@/lib/vocab-session';
 import en from '../../messages/en.json';
@@ -31,7 +32,14 @@ const feedback: VocabFeedback = {
   verdict: 'correct',
   correctIndex: 0,
   chosenIndex: 0,
-  word: { lemma: 'house', ipa: null, gloss: 'дом', definition: 'a home', example: null },
+  word: {
+    lemma: 'house',
+    ipa: null,
+    gloss: 'дом',
+    definition: 'a home',
+    example: null,
+    audioUrl: null,
+  },
   proven: false,
   review: { kind: 'backInDays', days: 3 },
 };
@@ -61,8 +69,10 @@ describe('VOCAB_RENDERERS', () => {
   it('has one renderer per variant', () => {
     expect(Object.keys(VOCAB_RENDERERS).sort()).toEqual(
       [
+        'audio_to_l1',
         'cloze',
         'collocation',
+        'dictation',
         'cued_recall',
         'definition_to_en',
         'en_to_l1',
@@ -142,5 +152,72 @@ describe('VOCAB_RENDERERS', () => {
     before.unmount();
     const after = prompt(feedback);
     expect(after.container.querySelector('[data-collocation]')?.textContent).toContain('a house');
+  });
+});
+
+describe('B6.5 audio', () => {
+  const CLIP = `https://cdn.example.com/audio/vocab/${'ab'.repeat(32)}.mp3`;
+  const SENTENCE = `https://cdn.example.com/audio/vocab/${'cd'.repeat(32)}.mp3`;
+  let play: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const prompt = (view: View) =>
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <VocabCardPrompt view={view} card={payload(view)} feedback={null} />
+      </NextIntlClientProvider>,
+    );
+
+  it('audio_to_l1: a play button that plays on arrival, the R hint, glosses as options', () => {
+    const view: View = { mode: 'audio_to_l1', audioUrl: CLIP, options: choiceOptions };
+    const { container } = prompt(view);
+    expect(screen.getByRole('button', { name: 'Listen again' })).toBeEnabled();
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-listen] kbd')?.textContent).toBe('R');
+    answer(view);
+    expect(screen.getByText('дом').getAttribute('lang')).toBeNull();
+  });
+
+  it('dictation: plays on arrival, a text field, no R hint (focus is in the field)', () => {
+    const view: View = { mode: 'dictation', audioUrl: CLIP };
+    const { container } = prompt(view);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-listen] kbd')).toBeNull();
+    answer(view);
+    expect(screen.getByRole('textbox')).toHaveAttribute('lang', 'en');
+  });
+
+  it('the intro card: buttons for the word and its example, never autoplay; none without a clip', () => {
+    const word = {
+      word: 'house',
+      pos: 'NOUN' as const,
+      ipa: null,
+      audioUrl: CLIP,
+      meaning: { kind: 'gloss' as const, text: 'дом' },
+      example: { sentence: 'Their house is old.', translation: null, audioUrl: SENTENCE },
+      collocations: [],
+    };
+    const { unmount } = render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <VocabIntroCard word={word} actions={null} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Play the word' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Play the sentence' })).toBeVisible();
+    expect(play).not.toHaveBeenCalled();
+    unmount();
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <VocabIntroCard
+          word={{ ...word, audioUrl: null, example: { ...word.example, audioUrl: null } }}
+          actions={null}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
